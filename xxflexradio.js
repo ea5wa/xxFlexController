@@ -651,7 +651,7 @@ class xxFlexRadio extends Radio{
         if(cmd == null || cmd.includes("undefined") || cmd.includes("NaN")) 
            return;
 
-        this.send(cmd, function(res) {
+        const t0 = Date.now(); this.send(cmd, (res) => { const ms = Date.now() - t0; if(res && res.response_code !== undefined && res.response_code !== 0) log.info('RADIO ERROR ' + cmd + ' code=0x' + Number(res.response_code).toString(16)); else if(ms > 300) log.info('RADIO SLOW ' + ms + 'ms ' + cmd);
             //console.log('recevied response: ' + JSON.stringify(response));
         });
     }
