@@ -315,12 +315,18 @@ class flexDominator {
         return "display panf s "+ flx["Slice"+sl].pan + " bandwidth=" + flx["Slice"+sl].panbandwidth;
     }
 
+    // Touch on jog platter: center the panadapter that owns this slice on the slice frequency.
     center(elm, flx)
     {
+        if(elm.State != 1)
+            return null;
         let sl = this.getRequestedSlice(elm);
-        this.Emitter.emit("ct", flx["Slice"+sl].RF_frequency);
+        let s = flx["Slice"+sl];
+        if(!s || s.pan === undefined || s.RF_frequency === undefined)
+            return null;
+        log.debug("center pan " + s.pan + " on " + s.RF_frequency);
+        return "display pan s " + s.pan + " center=" + s.RF_frequency;
     }
-
     fadePan(elm, flx)
     {
         if(flx.SliceNumbs.length < 2)
