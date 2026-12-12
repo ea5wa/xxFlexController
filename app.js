@@ -316,38 +316,22 @@ masterEmitter.on("tgl", function (elm)
 
 var wasSingle = false;
 
+var lastSO2RMode = -1;
+
 masterEmitter.on("fadeSO2R", function (flx, mode, a, b)
 {
+    // mode 0 = only A, 1 = only B, 2 = A + B mixed (both centered)
+    if(mode === lastSO2RMode)
+        return;
+    lastSO2RMode = mode;
     withFlex((fx) =>
     {
-        if(mode < 2)
-        {
-            wasSingle = true;
-            fx.fire("audio client "+ flx.client_handle + " slice "+ a +" pan 50");
-            fx.fire("audio client "+ flx.client_handle + " slice "+ b +" pan 50");
-
-            if(mode==0)
-            {
-                fx.fire("audio client "+ flx.client_handle + " slice "+ a +" mute 0");
-                fx.fire("audio client "+ flx.client_handle + " slice "+ b +" mute 1");
-                return;
-            }
-            else if(mode==1)
-            {
-                fx.fire("audio client "+ flx.client_handle + " slice "+ a +" mute 1");
-                fx.fire("audio client "+ flx.client_handle + " slice "+ b +" mute 0");
-                return;
-            }
-        }
-        else if(wasSingle==true)
-        {
-            fx.fire("audio client "+ flx.client_handle + " slice "+ a +" mute 0");
-            fx.fire("audio client "+ flx.client_handle + " slice "+ b +" mute 0");
-
-            fx.fire("audio client "+ flx.client_handle + " slice "+ a +" pan 0");
-            fx.fire("audio client "+ flx.client_handle + " slice "+ b +" pan 100");
-            wasSingle = false;
-        }
+        const h = flx.client_handle;
+        fx.fire("audio client "+ h + " slice "+ a +" pan 50");
+        fx.fire("audio client "+ h + " slice "+ b +" pan 50");
+        fx.fire("audio client "+ h + " slice "+ a +" mute " + (mode == 1 ? 1 : 0));
+        fx.fire("audio client "+ h + " slice "+ b +" mute " + (mode == 0 ? 1 : 0));
+        log.info("Crossfader: " + ["solo A", "solo B", "A + B"][mode]);
     });
 });
 
