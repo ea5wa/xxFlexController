@@ -1,3 +1,5 @@
+const log = require("./logger.js");
+
 class flexDominator {
     constructor(masterEmit, defcon) 
     {
@@ -15,6 +17,38 @@ class flexDominator {
         
         this.Emitter.emit("cptt", sl, this.getRealSlice(sl, flx), elm.State);
         //return "xmit "+elm.State;
+    }
+
+    // TUNE: tune carrier on the slice of this deck.
+    // Button type 2 (toggle): first press = TUNE on (LED lit), second press = TUNE off.
+    tune(elm, flx)
+    {
+        let sl = this.getRequestedSlice(elm);
+        let s = flx["Slice"+sl];
+        let on = (elm.State == 1) ? 1 : 0;
+
+        if(on && s && s.tx == 0)
+            flx.fire("slice s "+ this.getRealSlice(sl, flx) + " tx=1");
+
+        log.info("TUNE " + (on ? "ON" : "OFF") + " (slice " + sl + ")");
+        return "transmit tune " + on;
+    }
+
+    // Speech processor (PROC) on/off. Button type 1 = toggle with LED.
+    proc(elm, flx)
+    {
+        let on = (elm.State == 1) ? 1 : 0;
+        log.info("PROC " + (on ? "ON" : "OFF"));
+        return "transmit set speech_processor_enable=" + on;
+    }
+
+    // Speech processor level: each press NOR -> DX -> DX+ -> NOR ...
+    procLevel(elm, flx)
+    {
+        const names = ["NOR", "DX", "DX+"];
+        this.ProcLevel = ((this.ProcLevel ?? 0) + 1) % 3;
+        log.info("PROC level " + names[this.ProcLevel]);
+        return "transmit set speech_processor_level=" + this.ProcLevel;
     }
 
     modes(elm, flx)
@@ -105,20 +139,69 @@ class flexDominator {
         return "slice s "+ this.getRealSlice(sl, flx) + " agc_threshold=" + elm.State;
     }
 
+    // Jog tuning with acceleration (set JogCoolDown = 0 so every jog tick arrives here).
+    // - Every tick counts (none dropped); speed = smoothed time between raw ticks.
+    // - Own target frequency while turning, so late echoes from the radio (VPN latency)
+    //   never pull the VFO back. Integer Hz, snapped to the slice step grid.
+    // - Commands to the radio are rate-limited (JogSendMs); the final position is always sent.
+    // defaults.json (all optional):
+    //   "JogAccel":  [[ms, multiplier], ...] ascending by ms, compared to the smoothed tick interval
+    //   "JogSendMs": 25    min. time between tune commands
+    //   "JogIdleMs": 1000  after this pause the radio frequency is read again
     vfo(elm, flx)
     {
         let sl = this.getRequestedSlice(elm);
+        let s = flx["Slice"+sl];
+        let stepHz = Math.max(1, Math.round(Number(s.step) || 1));
+        let now = Date.now();
+        let idleMs = Number(this.Defcon.JogIdleMs) || 1000;
+        let sendMs = Number(this.Defcon.JogSendMs) || 25;
 
-        if(elm.State == 1)
+        if(!this.Jog) this.Jog = {};
+        let j = this.Jog[sl];
+        let active = j !== undefined && (now - j.ms) < idleMs;
+        if(!active)
         {
-            flx["Slice"+sl].RF_frequency= flx["Slice"+sl].RF_frequency+flx["Slice"+sl].step*0.000001;
+            if(j && j.timer) clearTimeout(j.timer);
+            j = this.Jog[sl] = { hz: Math.round(s.RF_frequency * 1e6), ms: now, ema: 1000, sent: 0, timer: null };
         }
         else
         {
-            flx["Slice"+sl].RF_frequency= flx["Slice"+sl].RF_frequency-flx["Slice"+sl].step*0.000001;
+            let dt = now - j.ms;
+            j.ema = j.ema * 0.6 + dt * 0.4;
+            j.ms = now;
         }
-        return "slice tune "+  this.getRealSlice(sl, flx) + " " + flx["Slice"+sl].RF_frequency;
-        // flx.RF_frequency
+
+        let mult = 1;
+        let table = Array.isArray(this.Defcon.JogAccel) ? this.Defcon.JogAccel : [[8,10],[15,5],[30,2]];
+        for(const [ms, m] of table)
+        {
+            if(j.ema < ms) { mult = m; break; }
+        }
+
+        let dir = (elm.State == 1) ? 1 : -1;
+        j.hz = Math.round((j.hz + dir * stepHz * mult) / stepHz) * stepHz;
+        s.RF_frequency = j.hz / 1e6;
+
+        let real = this.getRealSlice(sl, flx);
+        let cmd = () => "slice tune " + real + " " + (j.hz / 1e6);
+        log.debug("jog slice "+sl+" ema="+Math.round(j.ema)+"ms x"+mult+" -> "+j.hz+" Hz");
+
+        if(now - j.sent >= sendMs)
+        {
+            j.sent = now;
+            if(j.timer) { clearTimeout(j.timer); j.timer = null; }
+            return cmd();
+        }
+        if(!j.timer)
+        {
+            j.timer = setTimeout(() => {
+                j.timer = null;
+                j.sent = Date.now();
+                flx.fire(cmd());
+            }, sendMs - (now - j.sent));
+        }
+        return null;
     }
 
     steps(elm, flx)
