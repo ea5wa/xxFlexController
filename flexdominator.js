@@ -21,8 +21,20 @@ class flexDominator {
 
     // TUNE: tune carrier on the slice of this deck.
     // Button type 2 (toggle): first press = TUNE on (LED lit), second press = TUNE off.
+    //
+    // Optional external tuner sequence: if "TuneScript" is set in defaults.json
+    // (e.g. "C:\\Scripts\\acoplarFlex.ps1"), every press runs that PowerShell
+    // script instead of toggling TUNE. The script handles the tuner relay and
+    // the TUNE carrier itself (e.g. Sonoff relay via Home Assistant + JC-3).
     tune(elm, flx)
     {
+        let script = this.Defcon && this.Defcon.TuneScript;
+        if(script && String(script).trim() !== "")
+        {
+            this.runTuneScript(String(script).trim());
+            return null;
+        }
+
         let sl = this.getRequestedSlice(elm);
         let s = flx["Slice"+sl];
         let on = (elm.State == 1) ? 1 : 0;
@@ -32,6 +44,27 @@ class flexDominator {
 
         log.info("TUNE " + (on ? "ON" : "OFF") + " (slice " + sl + ")");
         return "transmit tune " + on;
+    }
+
+    runTuneScript(script)
+    {
+        try
+        {
+            const { spawn } = require("node:child_process");
+            const ext = script.toLowerCase().endsWith(".ps1");
+            const child = ext
+                ? spawn("powershell.exe",
+                    ["-NoProfile", "-WindowStyle", "Hidden", "-ExecutionPolicy", "Bypass", "-File", script],
+                    { detached: true, stdio: "ignore", windowsHide: true })
+                : spawn(script, [], { detached: true, stdio: "ignore", windowsHide: true, shell: true });
+            child.on("error", (e) => log.error("TuneScript failed: " + e.message));
+            child.unref();
+            log.info("TUNE via script: " + script);
+        }
+        catch(e)
+        {
+            log.error("TuneScript failed: " + e.message);
+        }
     }
 
     // Speech processor (PROC) on/off. Button type 1 = toggle with LED.
