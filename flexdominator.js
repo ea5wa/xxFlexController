@@ -54,10 +54,13 @@ class flexDominator {
             const ext = script.toLowerCase().endsWith(".ps1");
             const child = ext
                 ? spawn("powershell.exe",
-                    ["-NoProfile", "-WindowStyle", "Hidden", "-ExecutionPolicy", "Bypass", "-File", script],
-                    { detached: true, stdio: "ignore", windowsHide: true })
-                : spawn(script, [], { detached: true, stdio: "ignore", windowsHide: true, shell: true });
+                    ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script],
+                    { stdio: "ignore", windowsHide: true })
+                : spawn(script, [], { stdio: "ignore", windowsHide: true, shell: true });
+            // Note: no "detached" and no "-WindowStyle Hidden" — on Windows that combination
+            // starts PowerShell without a console and the script silently never runs.
             child.on("error", (e) => log.error("TuneScript failed: " + e.message));
+            child.on("exit", (c) => { if(c) log.warn("TuneScript exit code " + c); });
             child.unref();
             log.info("TUNE via script: " + script);
         }
