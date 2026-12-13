@@ -288,6 +288,9 @@ masterEmitter.on("error", function ()
 
 masterEmitter.on("ledoff", function (id)
 {
+    log.info("TuneScript finished, LED off (" + id + ")");
+    if(!controller)
+        log.warn("LED off: no controller");
     withController((c) => c.switchLedOff(id));
 });
 

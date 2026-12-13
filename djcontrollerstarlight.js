@@ -121,7 +121,7 @@ class djcontrollerstarlight extends controller {
             }
         }
 
-        log.debug("Led not found");
+        log.warn("Led not found: " + id + " (layer " + this.CurrentLayerName + ")");
     }
 
     switchLed(element)
