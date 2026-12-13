@@ -31,7 +31,7 @@ class flexDominator {
         let script = this.Defcon && this.Defcon.TuneScript;
         if(script && String(script).trim() !== "")
         {
-            this.runTuneScript(String(script).trim());
+            this.runTuneScript(String(script).trim(), elm.Id);
             return null;
         }
 
@@ -46,7 +46,7 @@ class flexDominator {
         return "transmit tune " + on;
     }
 
-    runTuneScript(script)
+    runTuneScript(script, ledId)
     {
         try
         {
@@ -59,8 +59,19 @@ class flexDominator {
                 : spawn(script, [], { stdio: "ignore", windowsHide: true, shell: true });
             // Note: no "detached" and no "-WindowStyle Hidden" — on Windows that combination
             // starts PowerShell without a console and the script silently never runs.
-            child.on("error", (e) => log.error("TuneScript failed: " + e.message));
-            child.on("exit", (c) => { if(c) log.warn("TuneScript exit code " + c); });
+            child.on("error", (e) =>
+            {
+                log.error("TuneScript failed: " + e.message);
+                if(ledId !== undefined)
+                    this.Emitter.emit("ledoff", ledId);
+            });
+            child.on("exit", (c) =>
+            {
+                if(c) log.warn("TuneScript exit code " + c);
+                // LED stays lit while the tuner script runs; switch it off when done
+                if(ledId !== undefined)
+                    this.Emitter.emit("ledoff", ledId);
+            });
             child.unref();
             log.info("TUNE via script: " + script);
         }

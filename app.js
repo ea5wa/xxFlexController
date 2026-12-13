@@ -286,6 +286,11 @@ masterEmitter.on("error", function ()
     withController((c) => c.switchLedRed());
 });
 
+masterEmitter.on("ledoff", function (id)
+{
+    withController((c) => c.switchLedOff(id));
+});
+
 masterEmitter.on("responseList", function (item)
 {
     log.debug(item);
