@@ -343,6 +343,15 @@ masterEmitter.on("fadeSO2R", function (flx, mode, a, b)
     });
 });
 
+// After VINYL (toggleSlices): send the current crossfader zone again for the swapped slices
+masterEmitter.on("so2rRefresh", function (flx)
+{
+    if(typeof lastSO2RMode === "undefined" || lastSO2RMode < 0 || !flx.SliceNumbs || flx.SliceNumbs.length < 2)
+        return;
+    const mode = lastSO2RMode;
+    lastSO2RMode = -1;
+    masterEmitter.emit("fadeSO2R", flx, mode, flx.SliceNumbs[0], flx.SliceNumbs[1]);
+});
 masterEmitter.on("fadeSO2RMix", function (flx, mode, a, b)
 {
     withFlex((fx) =>

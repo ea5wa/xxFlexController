@@ -569,7 +569,33 @@ class flexDominator {
        
        flx.Slice0 = s1;
        flx.Slice1 = s0;
-   
+
+       this.Emitter.emit("so2rRefresh", flx);   // re-apply crossfader audio to the swapped slices
+    }
+
+    // Put TX on a fixed slice letter: left headphone = slice A, right headphone = slice B,
+    // whatever deck the slices are on (VINYL swap or reversed order at start-up).
+    setTx(elm, flx)
+    {
+        if(elm.State === 0 && elm.BtnTyp != 2)
+            return null;
+        let letter = (elm.Part == "B") ? "B" : "A";
+        let real;
+        for(let i = 0; i < 2; i++)
+        {
+            let s = flx["Slice"+i];
+            if(s && s.index_letter == letter)
+                real = flx.SliceNumbs[i];
+        }
+        if(real === undefined)                          // no letter info: lowest slice number = A
+        {
+            let sorted = [...flx.SliceNumbs].map(Number).sort((x, y) => x - y);
+            real = (letter == "A") ? sorted[0] : sorted[1];
+        }
+        if(real === undefined)
+            return null;
+        log.info("TX -> slice " + letter + " (" + real + ")");
+        return "slice s " + real + " tx=1";
     }
 
     getRequestedSlice(elm)
